@@ -211,3 +211,31 @@ export function marcarMalha(declaracaoId, malha, motivo = null) {
   db.prepare('UPDATE declaracoes SET malha = ?, malha_motivo = ?, atualizado_em = datetime(\'now\') WHERE id = ?')
     .run(malha ? 1 : 0, malha ? motivo : null, declaracaoId);
 }
+
+// ---------- Sincronizadores ----------
+
+export function registrarSincronizador(b) {
+  const hostname = String(b.hostname ?? '').trim().slice(0, 100);
+  if (!hostname) throw new Error('hostname obrigatório');
+  const enviados = Math.max(0, Number(b.enviados) || 0);
+  db.prepare(`
+    INSERT INTO sincronizadores (hostname, versao, pasta, arquivos, enviados_total, pendentes, ultimo_erro, ultimo_envio, ultimo_contato)
+    VALUES (?, ?, ?, ?, ?, ?, ?, CASE WHEN ? > 0 THEN datetime('now') END, datetime('now'))
+    ON CONFLICT(hostname) DO UPDATE SET
+      versao = excluded.versao, pasta = excluded.pasta, arquivos = excluded.arquivos,
+      enviados_total = sincronizadores.enviados_total + ?, pendentes = excluded.pendentes,
+      ultimo_erro = excluded.ultimo_erro,
+      ultimo_envio = CASE WHEN ? > 0 THEN datetime('now') ELSE sincronizadores.ultimo_envio END,
+      ultimo_contato = datetime('now')
+  `).run(hostname, String(b.versao ?? '').slice(0, 20), String(b.pasta ?? '').slice(0, 300),
+    Number(b.arquivos) || 0, enviados, Number(b.pendentes) || 0, b.erro ? String(b.erro).slice(0, 500) : null,
+    enviados, enviados, enviados);
+  return { ok: true };
+}
+
+export function listarSincronizadores() {
+  return db.prepare(`
+    SELECT *, (julianday('now') - julianday(ultimo_contato)) * 86400 < 180 AS online
+    FROM sincronizadores ORDER BY ultimo_contato DESC
+  `).all();
+}

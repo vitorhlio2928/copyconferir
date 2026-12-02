@@ -1,0 +1,41 @@
+﻿SINCRONIZADOR DO PAINEL IRPF
+============================
+
+O que faz
+---------
+Envia automaticamente para o Painel IRPF as declarações gravadas pelo programa
+IRPF da Receita Federal neste computador. A cada minuto ele verifica, nos
+últimos 5 exercícios:
+
+  C:\Arquivos de Programas RFB\IRPF<ano>\transmitidas         (.DEC e .REC)
+  C:\Arquivos de Programas RFB\IRPF<ano>\aplicacao\dados\<CPF> (.xml)
+
+Só envia arquivos novos ou alterados.
+
+Instalar
+--------
+1. Extraia o .zip numa pasta qualquer.
+2. Dê dois cliques em instalar.cmd.
+3. Informe o endereço do painel (ex.: http://192.168.0.10:3000) e o token.
+
+Não precisa de administrador. O programa fica em
+%LOCALAPPDATA%\PainelIRPF\Sincronizador e inicia sozinho junto com o Windows,
+sem abrir janela. O Windows pode mostrar um aviso do SmartScreen na primeira
+vez, porque o programa não tem assinatura digital: clique em "Mais
+informações" e depois em "Executar assim mesmo".
+
+Conferir se está funcionando
+----------------------------
+- No painel, menu Importar: o computador aparece em "Sincronizadores".
+- Ou abra sincronizador.log na pasta do programa.
+- Para testar a conexão: abra o Prompt de Comando na pasta do programa e rode
+    sincronizador-irpf.exe --testar
+
+Alterar endereço ou token
+-------------------------
+Rode instalar.cmd de novo, ou edite sincronizador.json na pasta do programa e
+reinicie o computador.
+
+Desinstalar
+-----------
+Dê dois cliques em desinstalar.cmd (na pasta do programa ou do .zip).

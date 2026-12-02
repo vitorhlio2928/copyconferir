@@ -21,10 +21,26 @@ Variáveis: `PORT` (padrão 3000), `PAINEL_DB` (padrão `data/painel.db`), `PAIN
 
 ## Sincronizador (Windows)
 
-`sync/sincronizar.mjs` olha as mesmas pastas do programa IRPF nos últimos 5 exercícios e envia ao painel só o que for novo ou alterado (use `--vigiar` para repetir a cada 5 minutos):
+Programa que roda em segundo plano nos computadores onde o programa IRPF é usado e envia as declarações ao painel. A cada 60 segundos ele olha os últimos 5 exercícios:
 
 - `C:\Arquivos de Programas RFB\IRPF<ano>\transmitidas\*.DEC` e `*.REC`: declarações entregues e recibos;
 - `C:\Arquivos de Programas RFB\IRPF<ano>\aplicacao\dados\<CPF>\*.xml`: declarações em andamento (guardadas, ainda não lidas).
+
+Só envia arquivos novos ou alterados, tenta de novo o que falhou, grava `sincronizador.log` e avisa o painel que está ativo (menu **Importar → Sincronizadores**).
+
+**Instalar:** baixe `sincronizador-irpf-windows.zip` em *Actions* (último build verde) ou em *Releases*, extraia e rode `instalar.cmd`. Ele pede o endereço do painel e o token, testa a conexão, instala em `%LOCALAPPDATA%\PainelIRPF\Sincronizador` e configura para iniciar com o Windows. Não precisa de administrador nem de Node.js.
+
+**Desenvolvimento:**
+
+```bash
+node sync/sincronizador.cjs --config caminho/sincronizador.json --uma-vez   # rodar direto com Node
+node sync/teste-integracao.mjs                                               # teste de ponta a ponta
+node sync/build-exe.mjs                                                      # gerar o .exe (no Windows)
+```
+
+O workflow `.github/workflows/sincronizador.yml` gera o `.exe` num Windows, roda o teste de ponta a ponta com ele, testa o instalador e publica o `.zip`. Para criar uma versão em *Releases*, crie uma tag `sincronizador-v1.0.0`.
+
+**Segurança:** defina `PAINEL_TOKEN` no servidor. Sem ele, qualquer um que alcance o painel pode enviar arquivos.
 
 ## Leitura do .DEC
 

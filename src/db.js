@@ -68,6 +68,18 @@ CREATE TABLE IF NOT EXISTS darfs (
   UNIQUE (declaracao_id, quota)
 );
 
+CREATE TABLE IF NOT EXISTS sincronizadores (
+  hostname        TEXT PRIMARY KEY,           -- nome do computador
+  versao          TEXT,
+  pasta           TEXT,                       -- pasta do programa IRPF monitorada
+  arquivos        INTEGER NOT NULL DEFAULT 0, -- arquivos encontrados na última varredura
+  enviados_total  INTEGER NOT NULL DEFAULT 0,
+  pendentes       INTEGER NOT NULL DEFAULT 0, -- arquivos que falharam e serão reenviados
+  ultimo_erro     TEXT,
+  ultimo_envio    TEXT,
+  ultimo_contato  TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
 CREATE TABLE IF NOT EXISTS arquivos_dec (
   id            INTEGER PRIMARY KEY,
   nome          TEXT NOT NULL,

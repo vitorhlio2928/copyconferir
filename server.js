@@ -33,6 +33,11 @@ app.post('/api/clientes', exigeToken, h((req) => repo.importarJson([req.body], '
 app.post('/api/darfs/:id', exigeToken, h((req) => (repo.marcarDarf(Number(req.params.id), req.body.pago), { ok: true })));
 app.post('/api/declaracoes/:id/malha', exigeToken, h((req) => (repo.marcarMalha(Number(req.params.id), req.body.malha, req.body.motivo), { ok: true })));
 
+// Sincronizador: teste de conexão (valida o token), sinal de vida e lista para o site
+app.get('/api/sincronizador/ping', exigeToken, (req, res) => res.json({ ok: true }));
+app.post('/api/sincronizador/heartbeat', exigeToken, h((req) => repo.registrarSincronizador(req.body)));
+app.get('/api/sincronizadores', h(() => repo.listarSincronizadores()));
+
 app.post('/api/importar/json', exigeToken, upload.single('arquivo'), h((req) => {
   const payload = req.file ? JSON.parse(req.file.buffer.toString('utf8')) : req.body;
   return repo.importarJson(payload, 'json');

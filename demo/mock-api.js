@@ -87,6 +87,7 @@
           const f = FILTRO[p.get('filtro') || 'todas'];
           return comAlertas(db, Number(p.get('exercicio'))).filter(f).map(({ darfs, ...d }) => ({ ...d, darfs_atrasados: darfs.filter((q) => darfAtrasado(q)) }));
         }
+        if (u.pathname === '/api/sincronizadores') return [];
         if (u.pathname === '/api/clientes') return buscarClientes(db, p.get('q'));
         if ((m = u.pathname.match(/^\/api\/clientes\/(\d+)$/))) return cliente(db, Number(m[1]));
       } else {

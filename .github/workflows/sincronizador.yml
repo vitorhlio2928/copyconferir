@@ -1,0 +1,77 @@
+name: Sincronizador Windows
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'sync/**'
+      - 'src/**'
+      - 'server.js'
+      - 'test/**'
+      - 'package*.json'
+      - '.github/workflows/sincronizador.yml'
+    tags: ['sincronizador-v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.23.5'
+          cache: npm
+
+      - run: npm ci
+      - run: npm test
+
+      - name: Gerar executável
+        run: node sync/build-exe.mjs
+
+      - name: Teste de ponta a ponta com o executável
+        run: node sync/teste-integracao.mjs dist\sincronizador\sincronizador-irpf.exe
+
+      - name: Teste do instalador e do desinstalador
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $env:PORT = '3999'; $env:PAINEL_TOKEN = 'token-ci'; $env:PAINEL_DB = "$env:RUNNER_TEMP\ci.db"
+          $srv = Start-Process node -ArgumentList '--no-warnings','server.js' -PassThru -NoNewWindow
+          Start-Sleep 3
+          $rfb = "$env:RUNNER_TEMP\rfb"
+          New-Item -ItemType Directory -Force "$rfb\IRPF$((Get-Date).Year)\transmitidas" | Out-Null
+          & dist\sincronizador\instalar.ps1 -Url 'http://127.0.0.1:3999' -Token 'token-ci' -PastaIrpf $rfb
+          Start-Sleep 10
+          if (-not (Get-Process sincronizador-irpf -ErrorAction SilentlyContinue)) { throw 'sincronizador não está rodando após a instalação' }
+          $s = Invoke-RestMethod 'http://127.0.0.1:3999/api/sincronizadores'
+          if (-not $s -or -not $s[0].online) { throw 'sincronizador não avisou o painel' }
+          Write-Host "Painel recebeu o sinal de: $($s[0].hostname)"
+          $atalho = Join-Path ([Environment]::GetFolderPath('Startup')) 'Sincronizador Painel IRPF.lnk'
+          if (-not (Test-Path $atalho)) { throw 'atalho de inicialização não foi criado' }
+          Get-Content "$env:LOCALAPPDATA\PainelIRPF\Sincronizador\sincronizador.log"
+          & "$env:LOCALAPPDATA\PainelIRPF\Sincronizador\desinstalar.ps1"
+          Start-Sleep 2
+          if (Get-Process sincronizador-irpf -ErrorAction SilentlyContinue) { throw 'sincronizador continua rodando após desinstalar' }
+          if (Test-Path $atalho) { throw 'atalho não foi removido' }
+          Stop-Process -Id $srv.Id -Force
+          Write-Host 'Instalador e desinstalador OK'
+
+      - name: Empacotar
+        shell: powershell
+        run: Compress-Archive -Path dist\sincronizador\* -DestinationPath dist\sincronizador-irpf-windows.zip
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sincronizador-irpf-windows
+          path: dist/sincronizador-irpf-windows.zip
+
+      - name: Publicar versão
+        if: startsWith(github.ref, 'refs/tags/sincronizador-v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create ${{ github.ref_name }} dist/sincronizador-irpf-windows.zip --title "Sincronizador ${{ github.ref_name }}" --notes "Baixe o .zip, extraia e rode instalar.cmd. Veja LEIAME.txt."

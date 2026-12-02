@@ -214,9 +214,24 @@ async function telaCliente(id) {
 }
 
 // ---------------- Importar ----------------
-function telaImportar() {
+async function telaImportar() {
   crumb.textContent = 'Início / Importar';
+  const sincs = await api('/api/sincronizadores');
+  const dataHora = (s) => (s ? new Date(s.replace(' ', 'T') + 'Z').toLocaleString('pt-BR') : '—');
   view.innerHTML = `
+    <section class="card"><h2>Sincronizadores</h2>
+      <p class="sub">Computadores que enviam automaticamente as declarações do programa IRPF para o painel.</p>
+      <div class="table-wrap">${sincs.length ? `<table>
+        <thead><tr><th>Computador</th><th>Situação</th><th>Último contato</th><th>Último envio</th><th class="num">Arquivos</th><th class="num">Enviados</th><th>Pasta</th><th>Versão</th></tr></thead>
+        <tbody>${sincs.map((x) => `<tr>
+          <td>${esc(x.hostname)}</td>
+          <td>${x.online ? '<span class="tag finalizada">Ativo</span>' : '<span class="tag em_andamento">Sem contato</span>'}
+            ${x.pendentes ? `<span class="tag laranja" title="${esc(x.ultimo_erro)}">${x.pendentes} com erro</span>` : ''}</td>
+          <td>${dataHora(x.ultimo_contato)}</td><td>${dataHora(x.ultimo_envio)}</td>
+          <td class="num">${x.arquivos}</td><td class="num">${x.enviados_total}</td>
+          <td>${esc(x.pasta)}</td><td>${esc(x.versao)}</td></tr>`).join('')}</tbody></table>`
+        : '<div class="vazio">Nenhum sincronizador conectado ainda. Instale o sincronizador nos computadores onde o programa IRPF é usado.</div>'}</div>
+    </section>
     <section class="card"><h2>Importar arquivos do programa IRPF (.DEC / .REC)</h2>
       <p class="aviso">Por enquanto o painel lê do .DEC apenas a identificação (CPF, nome e exercício) e guarda o arquivo.
         Os valores serão extraídos assim que calibrarmos o leitor com um arquivo de exemplo.</p>
@@ -255,7 +270,7 @@ async function rotear() {
     if (path === '/clientes') await telaClientes(params);
     else if (path.startsWith('/cliente/')) await telaCliente(path.split('/')[2]);
     else if (path === '/declaracoes') await telaDeclaracoes(params);
-    else if (path === '/importar') telaImportar();
+    else if (path === '/importar') await telaImportar();
     else await telaDashboard();
   } catch (e) {
     view.innerHTML = `<div class="card vazio">Erro: ${esc(e.message)}</div>`;
