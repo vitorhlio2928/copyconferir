@@ -1,0 +1,18 @@
+{
+  "name": "painel-irpf",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Painel de declarações IRPF: dashboard, alertas (malha fina, DARF em atraso, saldo negativo, IRPFM) e livro caixa de 5 anos.",
+  "type": "module",
+  "engines": { "node": ">=22.13" },
+  "scripts": {
+    "start": "node --no-warnings server.js",
+    "seed": "node --no-warnings src/seed.js",
+    "test": "node --no-warnings --test test/*.test.js"
+  },
+  "dependencies": {
+    "chart.js": "^4.4.7",
+    "express": "^4.21.2",
+    "multer": "^2.0.2"
+  }
+}

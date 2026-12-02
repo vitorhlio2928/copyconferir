@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Painel IRPF</title>
+  <link rel="stylesheet" href="/styles.css">
+  <script src="/vendor/chart.js/chart.umd.js"></script>
+</head>
+<body>
+  <aside class="sidebar">
+    <div class="brand">Painel<b>IRPF</b></div>
+    <nav>
+      <a href="#/" data-nav="dashboard" title="Dashboard">▦ <span>Dashboard</span></a>
+      <a href="#/clientes" data-nav="clientes" title="Clientes">👥 <span>Clientes</span></a>
+      <a href="#/declaracoes" data-nav="declaracoes" title="Declarações">🗎 <span>Declarações</span></a>
+      <a href="#/declaracoes?filtro=malha_fina" data-nav="malha_fina" title="Malha fina">⚠ <span>Malha fina</span></a>
+      <a href="#/declaracoes?filtro=darf_atraso" data-nav="darf_atraso" title="DARF em atraso">⏰ <span>DARF em atraso</span></a>
+      <a href="#/importar" data-nav="importar" title="Importar">⇩ <span>Importar</span></a>
+    </nav>
+  </aside>
+  <div class="main">
+    <header class="topbar">
+      <form id="busca" class="search">
+        <input name="q" type="search" placeholder="Busque por nome, CPF ou e-mail e tecle ENTER" autocomplete="off">
+      </form>
+    </header>
+    <div id="breadcrumb" class="breadcrumb"></div>
+    <main id="view"></main>
+  </div>
+  <script src="/app.js" type="module"></script>
+</body>
+</html>
