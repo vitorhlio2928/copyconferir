@@ -12,7 +12,22 @@ const FILTROS = {
   saldo_negativo: 'Saldo de caixa negativo', malha_fina: 'Malha fina', darf_atraso: 'DARF em atraso', irpfm: 'IRPFM (renda > R$ 600 mil)',
 };
 
+// Modo demonstração (página estática): API e navegação em memória.
+const DEMO = window.PAINEL_DEMO;
+let rotaDemo = '#/';
+const hashAtual = () => (DEMO ? rotaDemo : location.hash);
+function navegar(h) {
+  if (DEMO) { rotaDemo = h; rotear(); scrollTo(0, 0); } else location.hash = h;
+}
+if (DEMO) {
+  document.addEventListener('click', (e) => {
+    const a = e.target.closest('a[href^="#/"]');
+    if (a) { e.preventDefault(); navegar(a.getAttribute('href')); }
+  });
+}
+
 async function api(url, opts) {
+  if (DEMO) return DEMO.api(url, opts);
   const r = await fetch(url, opts);
   const j = await r.json();
   if (!r.ok) throw new Error(j.erro || r.statusText);
@@ -132,8 +147,8 @@ async function telaDeclaracoes(params) {
           <td>${extra ? extra.td(d) : tags(d.alertas)}</td></tr>`).join('')}</tbody></table>` : '<div class="vazio">Nenhuma declaração neste filtro.</div>'}</div>
     </section>`;
   bindExercicio(() => telaDeclaracoes(params));
-  document.getElementById('sel-filtro').addEventListener('change', (e) => (location.hash = `#/declaracoes?filtro=${e.target.value}`));
-  view.querySelectorAll('tr.click').forEach((tr) => tr.addEventListener('click', () => (location.hash = `#/cliente/${tr.dataset.id}`)));
+  document.getElementById('sel-filtro').addEventListener('change', (e) => navegar(`#/declaracoes?filtro=${e.target.value}`));
+  view.querySelectorAll('tr.click').forEach((tr) => tr.addEventListener('click', () => navegar(`#/cliente/${tr.dataset.id}`)));
 }
 
 // ---------------- Clientes ----------------
@@ -147,7 +162,7 @@ async function telaClientes(params) {
     <tbody>${lista.map((c) => `<tr class="click" data-id="${c.id}"><td>${esc(c.nome)}</td><td>${cpfFmt(c.cpf)}</td><td>${esc(c.email)}</td>
       <td class="num">${c.qtd_declaracoes}</td><td class="num">${c.ultimo_exercicio ?? '—'}</td><td>${c.ativo ? 'Ativo' : 'Inativo'}</td></tr>`).join('')}</tbody></table>`
       : '<div class="vazio">Nenhum cliente encontrado.</div>'}</div></section>`;
-  view.querySelectorAll('tr.click').forEach((tr) => tr.addEventListener('click', () => (location.hash = `#/cliente/${tr.dataset.id}`)));
+  view.querySelectorAll('tr.click').forEach((tr) => tr.addEventListener('click', () => navegar(`#/cliente/${tr.dataset.id}`)));
 }
 
 // ---------------- Cliente + Livro caixa ----------------
@@ -160,7 +175,7 @@ async function telaCliente(id) {
 
   view.innerHTML = `
     <section class="card relatorio">
-      <div class="flex no-print" style="margin-bottom:10px"><a href="#/clientes">← Clientes</a><div class="spacer"></div><button class="primario" onclick="print()">Imprimir / PDF</button></div>
+      <div class="flex no-print" style="margin-bottom:10px"><a href="#/clientes">← Clientes</a><div class="spacer"></div>${DEMO ? '' : '<button class="primario" onclick="print()">Imprimir / PDF</button>'}</div>
       <h1>Histórico do Caixa</h1>
       <div class="faixa">Contribuinte</div>
       <table><tr><td style="width:240px"><b>Contribuinte</b></td><td>${esc(c.nome)}</td></tr><tr><td><b>CPF número</b></td><td>${cpfFmt(c.cpf)}</td></tr></table>
@@ -193,7 +208,7 @@ async function telaCliente(id) {
     await post(`/api/darfs/${cb.dataset.darf}`, { pago: cb.checked }); telaCliente(id);
   }));
   view.querySelectorAll('[data-malha]').forEach((cb) => cb.addEventListener('change', async () => {
-    const motivo = cb.checked ? prompt('Motivo da malha fina (opcional):') : null;
+    const motivo = cb.checked && !DEMO ? prompt('Motivo da malha fina (opcional):') : null;
     await post(`/api/declaracoes/${cb.dataset.malha}/malha`, { malha: cb.checked, motivo }); telaCliente(id);
   }));
 }
@@ -232,7 +247,7 @@ function telaImportar() {
 
 // ---------------- Roteador ----------------
 async function rotear() {
-  const [path, qs] = location.hash.slice(1).split('?');
+  const [path, qs] = hashAtual().slice(1).split('?');
   const params = new URLSearchParams(qs);
   const nav = path.startsWith('/cliente') || path === '/clientes' ? 'clientes' : path === '/importar' ? 'importar' : path === '/declaracoes' ? null : 'dashboard';
   if (nav) document.querySelectorAll('[data-nav]').forEach((a) => a.classList.toggle('ativo', a.dataset.nav === nav));
@@ -248,7 +263,7 @@ async function rotear() {
 }
 document.getElementById('busca').addEventListener('submit', (e) => {
   e.preventDefault();
-  location.hash = `#/clientes?q=${encodeURIComponent(new FormData(e.target).get('q'))}`;
+  navegar(`#/clientes?q=${encodeURIComponent(new FormData(e.target).get('q'))}`);
 });
-addEventListener('hashchange', rotear);
+if (!DEMO) addEventListener('hashchange', rotear);
 rotear();
