@@ -71,6 +71,13 @@ for (let i = 0; i < 60; i++) {
   });
 }
 
-db.exec('DELETE FROM darfs; DELETE FROM declaracoes; DELETE FROM clientes;');
+// Proteção: nunca apagar um banco com clientes reais
+const reais = db.prepare("SELECT COUNT(*) AS n FROM clientes WHERE id NOT IN (SELECT cliente_id FROM declaracoes WHERE origem = 'demo')").get().n;
+if (reais > 0 && !process.argv.includes('--forcar')) {
+  console.error(`Este banco tem ${reais} cliente(s) que não são de demonstração. Nada foi apagado.`);
+  console.error('Para usar dados de demonstração, aponte PAINEL_DB para outro arquivo (ex.: PAINEL_DB=data/demo.db npm run seed).');
+  process.exit(1);
+}
+db.exec('DELETE FROM darfs; DELETE FROM declaracoes; DELETE FROM cliente_empresas; DELETE FROM clientes;');
 const r = importarJson(clientes, 'demo');
 console.log(`Demo: ${r.clientes} clientes, ${r.declaracoes} declarações${r.erros.length ? `, erros: ${r.erros.join('; ')}` : ''}`);

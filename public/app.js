@@ -154,28 +154,64 @@ async function telaDeclaracoes(params) {
 // ---------------- Clientes ----------------
 async function telaClientes(params) {
   const q = params.get('q') || '';
-  const lista = await api(`/api/clientes?q=${encodeURIComponent(q)}`);
-  crumb.textContent = 'Início / Clientes';
+  const situacao = params.get('situacao') || 'ativos';
+  const tipo = params.get('tipo') === 'avulso' ? 'avulso' : 'mensal';
+  const geral = await api(`/api/clientes?q=${encodeURIComponent(q)}`);
+  const ehTipo = (c) => (c.tipo === 'avulso' ? 'avulso' : 'mensal') === tipo;
+  const todos = geral.filter(ehTipo);
+  const lista = todos.filter((c) => situacao === 'todos' || (situacao === 'ativos' ? c.ativo : !c.ativo));
+  const titulo = tipo === 'avulso' ? 'Clientes avulsos' : 'Clientes mensais';
+  crumb.textContent = `Início / ${titulo}`;
+  document.querySelectorAll('[data-nav]').forEach((a) => a.classList.toggle('ativo', a.dataset.nav === (tipo === 'avulso' ? 'avulsos' : 'clientes')));
+  const conta = (f) => todos.filter(f).length;
+  const nAvulsos = geral.filter((c) => c.tipo === 'avulso').length;
+  const link = (t) => `#/clientes?${new URLSearchParams({ ...(q && { q }), tipo: t })}`;
+  const opcoes = { ativos: `Ativos (${conta((c) => c.ativo)})`, inativos: `Inativos (${conta((c) => !c.ativo)})`, todos: `Todos (${todos.length})` };
   view.innerHTML = `<section class="card">
-    <div class="flex"><h2>Clientes</h2><span class="sub">${lista.length} encontrado(s)${q ? ` para “${esc(q)}”` : ''}</span></div>
-    <div class="table-wrap">${lista.length ? `<table><thead><tr><th>Nome</th><th>CPF</th><th>E-mail</th><th class="num">Declarações</th><th class="num">Último exercício</th><th>Situação</th></tr></thead>
-    <tbody>${lista.map((c) => `<tr class="click" data-id="${c.id}"><td>${esc(c.nome)}</td><td>${cpfFmt(c.cpf)}</td><td>${esc(c.email)}</td>
-      <td class="num">${c.qtd_declaracoes}</td><td class="num">${c.ultimo_exercicio ?? '—'}</td><td>${c.ativo ? 'Ativo' : 'Inativo'}</td></tr>`).join('')}</tbody></table>`
+    <div class="flex toggle abas" style="margin-bottom:14px">
+      <a href="${link('mensal')}"><button class="${tipo === 'mensal' ? 'on' : ''}">Clientes mensais (${geral.length - nAvulsos})</button></a>
+      <a href="${link('avulso')}"><button class="${tipo === 'avulso' ? 'on' : ''}">Clientes avulsos (${nAvulsos})</button></a>
+    </div>
+    <div class="flex"><h2>${titulo}</h2><span class="sub">${lista.length} encontrado(s)${q ? ` para “${esc(q)}”` : ''}</span><div class="spacer"></div>
+      <select id="sel-situacao">${Object.entries(opcoes).map(([k, v]) => `<option value="${k}" ${k === situacao ? 'selected' : ''}>${v}</option>`).join('')}</select></div>
+    <p class="sub">A busca também encontra grupo, empresa e CNPJ.</p>
+    <div class="table-wrap">${lista.length ? `<table><thead><tr><th>Nome</th><th>CPF</th>${tipo === 'avulso' ? '<th>Informações</th>' : '<th>Grupo</th><th>Empresa</th>'}<th class="num">Declarações</th><th>Situação</th></tr></thead>
+    <tbody>${lista.map((c) => `<tr class="click" data-id="${c.id}"><td>${esc(c.nome)}</td><td>${cpfFmt(c.cpf)}</td>${tipo === 'avulso' ? `<td>${esc(c.informacoes)}</td>` : `<td>${esc(c.grupo)}</td><td>${esc(c.empresas)}</td>`}
+      <td class="num">${c.qtd_declaracoes}</td><td>${c.ativo ? 'Ativo' : '<span class="tag em_andamento">Inativo</span>'}</td></tr>`).join('')}</tbody></table>`
       : '<div class="vazio">Nenhum cliente encontrado.</div>'}</div></section>`;
+  document.getElementById('sel-situacao').addEventListener('change', (e) =>
+    navegar(`#/clientes?${new URLSearchParams({ ...(q && { q }), tipo, situacao: e.target.value })}`));
   view.querySelectorAll('tr.click').forEach((tr) => tr.addEventListener('click', () => navegar(`#/cliente/${tr.dataset.id}`)));
+}
+
+function fichaCliente(c) {
+  const cnpjFmt = (s) => String(s || '').replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/, '$1.$2.$3/$4-$5');
+  const item = (rot, v) => (v ? `<tr><td style="width:240px"><b>${rot}</b></td><td>${esc(v)}</td></tr>` : '');
+  return `<section class="card no-print">
+    <div class="flex"><h2>Ficha do cliente</h2>${c.ativo ? '<span class="tag finalizada">Ativo</span>' : '<span class="tag em_andamento">Inativo</span>'}
+      <span class="tag transmitida">${c.tipo === 'avulso' ? 'Avulso' : 'Mensal'}</span></div>
+    <div class="table-wrap"><table>
+      ${item('Grupo', c.grupo)}
+      ${(c.empresas || []).map((e) => item('Empresa', [e.empresa, e.cnpj && `CNPJ ${cnpjFmt(e.cnpj)}`].filter(Boolean).join(' · '))).join('')}
+      ${item('Informações', c.informacoes)}${item('E-mail', c.email)}${item('Telefone', c.telefone)}
+      ${item('Procuração MABIT', c.procuracao_mabit)}${item('Procuração Marcel', c.procuracao_marcel)}${item('Certificado / procuração', c.certificado)}
+      ${item('Documentos recebidos', c.doc_recebidos)}${item('Registro de ata pago', c.registro_ata_pago)}${item('Honorários pagos', c.honorarios_pagos)}
+      ${item('Observações', c.obs)}
+    </table></div></section>`;
 }
 
 // ---------------- Cliente + Livro caixa ----------------
 async function telaCliente(id) {
   const c = await api(`/api/clientes/${id}`);
-  crumb.textContent = `Início / Clientes / ${c.nome}`;
+  crumb.textContent = `Início / ${c.tipo === 'avulso' ? 'Clientes avulsos' : 'Clientes mensais'} / ${c.nome}`;
   const lc = c.livro_caixa;
   const linha = (rot, k, forte) => `<tr class="${forte ? 'forte' : ''}"><td>${rot}</td>${lc.map((a) => `<td class="num ${a[k] < 0 ? 'neg' : ''}">${brl(a[k])}</td>`).join('')}</tr>`;
   const decs = [...c.declaracoes].reverse();
 
-  view.innerHTML = `
+  document.querySelectorAll('[data-nav]').forEach((a) => a.classList.toggle('ativo', a.dataset.nav === (c.tipo === 'avulso' ? 'avulsos' : 'clientes')));
+  view.innerHTML = `${fichaCliente(c)}
     <section class="card relatorio">
-      <div class="flex no-print" style="margin-bottom:10px"><a href="#/clientes">← Clientes</a><div class="spacer"></div>${DEMO ? '' : '<button class="primario" onclick="print()">Imprimir / PDF</button>'}</div>
+      <div class="flex no-print" style="margin-bottom:10px"><a href="#/clientes?tipo=${c.tipo === 'avulso' ? 'avulso' : 'mensal'}">← ${c.tipo === 'avulso' ? 'Clientes avulsos' : 'Clientes mensais'}</a><div class="spacer"></div>${DEMO ? '' : '<button class="primario" onclick="print()">Imprimir / PDF</button>'}</div>
       <h1>Histórico do Caixa</h1>
       <div class="faixa">Contribuinte</div>
       <table><tr><td style="width:240px"><b>Contribuinte</b></td><td>${esc(c.nome)}</td></tr><tr><td><b>CPF número</b></td><td>${cpfFmt(c.cpf)}</td></tr></table>
@@ -192,6 +228,7 @@ async function telaCliente(id) {
     </section>
     <section class="card no-print">
       <h2>Declarações</h2>
+      ${decs.length ? '' : '<div class="vazio">Nenhuma declaração recebida ainda. Elas chegam pelo sincronizador ou pela tela Importar.</div>'}
       <div class="table-wrap"><table>
         <thead><tr><th>Exercício</th><th>Status</th><th>Modelo</th><th class="num">Rend. tributáveis</th><th class="num">A restituir</th><th class="num">A pagar</th><th>DARFs</th><th>Malha fina</th><th>Alertas</th></tr></thead>
         <tbody>${decs.map((d) => `<tr>
@@ -238,7 +275,12 @@ async function telaImportar() {
       <form id="f-dec" class="flex"><input type="file" name="arquivos" multiple accept=".dec,.DEC,.rec,.REC,.dbk,.DBK">
         <select name="pasta"><option value="gravadas">Pasta “gravadas”</option><option value="transmitidas">Pasta “transmitidas”</option></select>
         <button class="primario">Enviar</button></form><pre id="r-dec" hidden></pre></section>
-    <section class="card"><h2>Importar planilha/JSON de declarações</h2>
+    <section class="card"><h2>Importar planilha de clientes (.xlsx)</h2>
+      <p class="sub">Cada aba com colunas NOME e CPF é lida (abas com “AVULSO” no nome marcam clientes avulsos).
+        Reimportar atualiza a ficha dos clientes da planilha sem mexer nas declarações. Senhas não são importadas.</p>
+      <form id="f-planilha" class="flex"><input type="file" name="arquivo" accept=".xlsx"><button class="primario">Enviar</button></form>
+      <pre id="r-planilha" hidden></pre></section>
+    <section class="card"><h2>Importar JSON de declarações</h2>
       <p class="sub">Formato: lista de clientes, cada um com suas declarações. Campos em valores anuais.</p>
       <form id="f-json" class="flex"><input type="file" name="arquivo" accept=".json"><button class="primario">Enviar</button></form>
       <pre id="r-json" hidden></pre>
@@ -258,6 +300,7 @@ async function telaImportar() {
   });
   enviar('f-dec', '/api/importar/dec', 'r-dec');
   enviar('f-json', '/api/importar/json', 'r-json');
+  enviar('f-planilha', '/api/importar/planilha', 'r-planilha');
 }
 
 // ---------------- Roteador ----------------

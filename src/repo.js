@@ -176,17 +176,21 @@ export function listaDeclaracoes(exercicio, filtro = 'todas') {
   }));
 }
 
-export function buscarClientes(q = '', limite = 200) {
+export function buscarClientes(q = '', limite = 1000) {
   const termo = String(q).trim();
   const dig = onlyDigits(termo);
   const like = `%${termo.toUpperCase()}%`;
   return db.prepare(`
     SELECT c.*, (SELECT COUNT(*) FROM declaracoes d WHERE d.cliente_id = c.id) AS qtd_declaracoes,
-           (SELECT MAX(exercicio) FROM declaracoes d WHERE d.cliente_id = c.id) AS ultimo_exercicio
+           (SELECT MAX(exercicio) FROM declaracoes d WHERE d.cliente_id = c.id) AS ultimo_exercicio,
+           (SELECT GROUP_CONCAT(empresa, ' | ') FROM cliente_empresas e WHERE e.cliente_id = c.id) AS empresas
     FROM clientes c
-    WHERE ? = '' OR UPPER(c.nome) LIKE ? OR UPPER(COALESCE(c.email,'')) LIKE ? OR (? <> '' AND c.cpf LIKE ?)
+    WHERE ? = '' OR UPPER(c.nome) LIKE ? OR UPPER(COALESCE(c.email,'')) LIKE ? OR UPPER(COALESCE(c.grupo,'')) LIKE ?
+       OR (? <> '' AND c.cpf LIKE ?)
+       OR EXISTS (SELECT 1 FROM cliente_empresas e WHERE e.cliente_id = c.id
+                  AND (UPPER(COALESCE(e.empresa,'')) LIKE ? OR (? <> '' AND e.cnpj LIKE ?)))
     ORDER BY c.nome LIMIT ?
-  `).all(termo, like, like, dig, `%${dig}%`, limite);
+  `).all(termo, like, like, like, dig, `%${dig}%`, like, dig, `%${dig}%`, limite);
 }
 
 export function cliente(id) {
@@ -197,6 +201,7 @@ export function cliente(id) {
   const hoje = hojeISO();
   return {
     ...c,
+    empresas: db.prepare('SELECT empresa, cnpj FROM cliente_empresas WHERE cliente_id = ? ORDER BY empresa').all(id),
     declaracoes: decs.map((d) => ({ ...d, darfs: darfs.get(d.id), alertas: alertasDeclaracao(d, darfs.get(d.id), hoje) })),
     // Livro caixa dos últimos 5 exercícios
     livro_caixa: decs.slice(-5).map(livroCaixaAno),

@@ -3,6 +3,7 @@ import multer from 'multer';
 import { resolve } from 'node:path';
 import * as repo from './src/repo.js';
 import { importarArquivoDec } from './src/dec-parser.js';
+import { importarPlanilha } from './src/importar-planilha.js';
 
 const app = express();
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 50 * 1024 * 1024 } });
@@ -42,6 +43,14 @@ app.post('/api/importar/json', exigeToken, upload.single('arquivo'), h((req) => 
   const payload = req.file ? JSON.parse(req.file.buffer.toString('utf8')) : req.body;
   return repo.importarJson(payload, 'json');
 }));
+app.post('/api/importar/planilha', exigeToken, upload.single('arquivo'), async (req, res) => {
+  try {
+    if (!req.file) throw new Error('Envie o arquivo .xlsx no campo "arquivo"');
+    res.json(await importarPlanilha(req.file.buffer));
+  } catch (e) {
+    res.status(400).json({ erro: e.message });
+  }
+});
 app.post('/api/importar/dec', exigeToken, upload.array('arquivos', 500), h((req) =>
   (req.files ?? []).map((f) => ({ arquivo: f.originalname, ...importarArquivoDec(f.buffer, f.originalname, req.body.pasta) })),
 ));

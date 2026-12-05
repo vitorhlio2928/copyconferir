@@ -10,10 +10,12 @@
   "scripts": {
     "start": "node --no-warnings server.js",
     "seed": "node --no-warnings src/seed.js",
-    "test": "node --no-warnings --test test/*.test.js"
+    "test": "node --no-warnings --test test/*.test.js",
+    "importar-planilha": "node --no-warnings scripts/importar-planilha.js"
   },
   "dependencies": {
     "chart.js": "^4.4.7",
+    "exceljs": "^4.4.0",
     "express": "^4.21.2",
     "multer": "^2.0.2"
   },

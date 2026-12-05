@@ -91,6 +91,36 @@ CREATE TABLE IF NOT EXISTS arquivos_dec (
 );
 `);
 
+// Campos da ficha do escritório (vindos da planilha de clientes). Adicionados com
+// ALTER TABLE para bancos criados antes desta versão.
+const CAMPOS_CLIENTE = {
+  tipo: "TEXT NOT NULL DEFAULT 'mensal'",   // mensal | avulso
+  grupo: 'TEXT',
+  informacoes: 'TEXT',
+  procuracao_mabit: 'TEXT',
+  procuracao_marcel: 'TEXT',
+  certificado: 'TEXT',
+  registro_ata_pago: 'TEXT',
+  doc_recebidos: 'TEXT',
+  honorarios_pagos: 'TEXT',
+  obs: 'TEXT',
+  origem: 'TEXT',
+};
+const existentes = new Set(db.prepare('PRAGMA table_info(clientes)').all().map((c) => c.name));
+for (const [col, tipo] of Object.entries(CAMPOS_CLIENTE)) {
+  if (!existentes.has(col)) db.exec(`ALTER TABLE clientes ADD COLUMN ${col} ${tipo}`);
+}
+
+db.exec(`
+CREATE TABLE IF NOT EXISTS cliente_empresas (
+  id          INTEGER PRIMARY KEY,
+  cliente_id  INTEGER NOT NULL REFERENCES clientes(id) ON DELETE CASCADE,
+  empresa     TEXT,
+  cnpj        TEXT,               -- só dígitos
+  UNIQUE (cliente_id, empresa, cnpj)
+);
+`);
+
 export function tx(fn) {
   db.exec('BEGIN');
   try {
